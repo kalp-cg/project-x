@@ -1,6 +1,6 @@
 # bugbench: a bug-fixing agent and the benchmark that measures it
 
-An AI agent that fixes bugs in Python repositories, and a 25-task benchmark that measures how
+An AI agent that fixes bugs in Python repositories, and a 30-task benchmark that measures how
 well it does: pass rate, cost, tool calls, latency and **why it failed**. Every task runs in
 an isolated sandbox, every step is traced, and the dashboard shows all of it.
 
@@ -13,7 +13,7 @@ bugbench experiment --name week3 --variant A,B,C,D,E --model claude-opus-5-5,cla
 ```mermaid
 flowchart LR
     subgraph Benchmark
-        T[tasks.jsonl<br/>25 tasks, 5 held out] --> W[Workspace<br/>buggy repo in a temp git checkout]
+        T[tasks.jsonl<br/>30 tasks, 6 held out] --> W[Workspace<br/>buggy repo in a temp git checkout]
     end
     subgraph Agent [LangGraph agent]
         P[Planner<br/>read-only tools] --> C[Coder<br/>read, search, edit, run tests]
@@ -31,7 +31,7 @@ flowchart LR
 
 | Piece | What it does | Where |
 |---|---|---|
-| Benchmark | 25 tasks over 5 small libraries (text, money, dates, caching, config). 10 easy (one line), 10 medium (one function), 5 hard (two files). 5 held out. | `benchmark/` |
+| Benchmark | 25 tasks over 5 small libraries (text, money, dates, caching, config): 10 easy (one line), 10 medium (one function), 5 hard (two files). Plus 5 real bug fixes from more-itertools, boltons and toolz (2 easy, 3 medium). 6 held out. | `benchmark/` |
 | Workspace | Copies the repo, injects the bug, commits it as the base, so the agent's patch is an exact `git diff`. | `tasks.py` |
 | Sandbox | Docker with `--network none`, 1 GB RAM, 1 CPU, 256 pids, all capabilities dropped. Local fallback for machines without Docker. | `sandbox.py` |
 | Grader | Restores the original tests (so editing tests can't game the score), runs the failing tests, then the full original suite. | `grader.py` |
@@ -48,7 +48,7 @@ flowchart LR
 ```bash
 uv sync                                   # Python 3.12, installs everything
 uv run bugbench validate                  # every task must fail before the fix and pass after
-uv run pytest -q                          # 56 offline tests, no API key needed
+uv run pytest -q                          # 61 offline tests, no API key needed
 uv run bugbench demo && uv run bugbench serve   # offline scripted run → http://127.0.0.1:8000
 ```
 
@@ -114,7 +114,29 @@ Held-out result (run once, at the end, with `bugbench holdout`): _not run yet_.
 
 Real GitHub repos use the same record: `"repo": "owner/name"`, `"base_commit": "<sha before the fix>"`,
 `"test_patch": "patches/<id>.test.diff"` (the tests from the fix commit) and `"gold_patch"` (the real
-fix, used by `validate`). The repo is mirrored once into `~/.cache/bugbench`.
+fix, used by `validate`). The repo is mirrored once into `~/.cache/bugbench`, so the first run needs
+network access. `"known_failing"` lists tests that fail in the sandbox whatever the patch (for example,
+toolz's version test needs the package pip-installed). They are left out of the regression run, and
+`validate` checks that they really do fail on the buggy base.
+
+### The five real tasks
+
+Each comes from a merged bug-fix commit. The agent starts at the commit before the fix, with the
+fix commit's tests applied; the issue text is a plain description of the symptom, written for this
+benchmark.
+
+| Task | Upstream fix | Bug |
+|---|---|---|
+| `more-itertools-001` | [more-itertools@71e070b](https://github.com/more-itertools/more-itertools/commit/71e070b) | `all_unique` ignores a falsy key function |
+| `boltons-001` | [boltons@766b554](https://github.com/mahmoud/boltons/commit/766b554) | `bytes2human(1024)` returns `'1024B'` |
+| `boltons-002` (holdout) | [boltons@1e61524](https://github.com/mahmoud/boltons/commit/1e61524) | `singularize('glass')` returns `'glas'` |
+| `boltons-003` | [boltons@a1ea103](https://github.com/mahmoud/boltons/commit/a1ea103) | `addlist` loses values given as an iterator |
+| `toolz-001` | [toolz@d2eba03](https://github.com/pytoolz/toolz/commit/d2eba03) | `interpose(x, [])` raises `StopIteration` |
+
+The patches in `benchmark/patches/` are taken from those projects (more-itertools: MIT; boltons and
+toolz: BSD-3-Clause) and keep their licences. The upstream `boltons-003` fix also patches a fallback
+copy of the class in `urlutils.py`, which only runs when that file is used on its own, so the task is
+graded on `dictutils.py` alone.
 
 ## Failure categories
 
@@ -163,7 +185,7 @@ Writes (relabelling from the API) are off unless `BUGBENCH_ALLOW_WRITES=1`.
 
 ## What I would do next
 
-- Add tasks from real repositories (the `owner/name` + `base_commit` format is supported) and grow to ~100 tasks.
+- Grow the real-repository set from 5 tasks to most of the benchmark (~100 tasks), including real multi-file fixes.
 - Report cost per *solved* task alongside cost per task; it is the number that decides if an agent is practical.
 - An LLM judge for patch quality beyond pass/fail, checked against a hand-labelled sample for bias.
 - At 10,000 tasks: a job queue instead of a thread pool, Postgres instead of SQLite, pre-built per-repo images, and the Message Batches API for the single-call baseline at half the price.
@@ -174,5 +196,5 @@ Writes (relabelling from the API) are off unless `BUGBENCH_ALLOW_WRITES=1`.
 benchmark/      tasks.jsonl, five vendored repos, sandbox Dockerfile
 src/bugbench/   agent/ (graph, baseline, prompts, variants), tools, sandbox, grader,
                 failures, experiment, store, mcp_server, api/ (FastAPI + templates), cli
-tests/          56 offline tests with a scripted model
+tests/          61 offline tests with a scripted model
 ```

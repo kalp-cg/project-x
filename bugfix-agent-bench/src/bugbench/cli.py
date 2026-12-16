@@ -190,8 +190,9 @@ def demo(seeds: int = 2, workers: int = 4) -> None:
     s = settings()
     skill = {"A": 0.35, "B": 0.5, "C": 0.6, "D": 0.7, "E": 0.75}
     store = _store()
+    offline = [t for t in load_tasks(s.bench_dir, "dev") if t.is_vendored]  # real-repo tasks need a clone
     for v in parse_variants("A,B,C,D,E"):
-        run_experiment("demo-scripted", load_tasks(s.bench_dir, "dev"), [v], ["claude-opus-5-5"], seeds,
+        run_experiment("demo-scripted", offline, [v], ["claude-opus-5-5"], seeds,
                        store, get_sandbox("local", s.docker_image), s.bench_dir, Limits(max_steps=20),
                        lambda model, task, seed, v=v: demo_llm(task, seed, skill[v.key]), workers)
     console.print("Stored experiment [bold]demo-scripted[/]. Run `bugbench serve` to look at it.")

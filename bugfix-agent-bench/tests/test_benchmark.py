@@ -9,12 +9,15 @@ TASKS = load_tasks(settings().bench_dir, split=None)
 
 
 def test_shape():
-    assert len(TASKS) == 25
-    assert len({t.id for t in TASKS}) == 25
-    assert sum(t.split == "holdout" for t in TASKS) == 5
+    assert len(TASKS) == 30
+    assert len({t.id for t in TASKS}) == 30
+    assert sum(t.split == "holdout" for t in TASKS) == 6
+    assert sum(not t.is_vendored for t in TASKS) == 5, "five tasks come from real repositories"
     assert {t.difficulty for t in TASKS} == {"easy", "medium", "hard"}
     for t in TASKS:
         assert t.gold_files and all(e.file in t.gold_files for e in t.bug)
+        if not t.is_vendored:
+            assert t.base_commit and t.test_patch and t.gold_patch, f"{t.id}: real tasks need commit and patches"
         if t.difficulty == "hard":
             assert len(t.gold_files) >= 2, f"{t.id}: hard tasks span two or more files"
 
@@ -29,12 +32,10 @@ def test_fails_before_and_passes_after(task, bench_dir, sandbox):
 @pytest.mark.parametrize("task", [t for t in TASKS if len(t.gold_files) > 1], ids=lambda t: t.id)
 def test_multi_file_bugs_need_every_file(task, bench_dir, sandbox):
     """Fixing only one of the files must not be enough, or the task is not really 'hard'."""
-    src = bench_dir / "repos" / task.repo_name
     for keep_buggy in task.gold_files:
         with Workspace(task, bench_dir) as ws:
-            for f in task.gold_files:
-                if f != keep_buggy:
-                    (ws.path / f).write_text((src / f).read_text())
+            ws.apply_reference_fix()
+            ws.reset_file(keep_buggy)
             assert not run_target(task, ws, sandbox, 60).ok, f"{task.id} passes with {keep_buggy} still buggy"
 
 

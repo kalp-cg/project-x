@@ -6,7 +6,7 @@ Two things in one:
 
 1. **An AI agent that fixes bugs.** You give it a bug report (an "issue") and a Python repository.
    It reads the code, changes it, and runs the tests until they pass.
-2. **A benchmark that measures the agent.** 25 bug-fix tasks, each with a test that fails because
+2. **A benchmark that measures the agent.** 30 bug-fix tasks, each with a test that fails because
    of the bug. The agent passes a task only if that test passes **and** the rest of the
    repository's tests still pass.
 
@@ -17,9 +17,10 @@ rate, cost in dollars, number of tool calls, time taken, and **why** it failed w
 
 1. **Benchmark first, agent second.** You can't improve what you can't measure. We wrote 5 small
    Python libraries (text, money, dates, cache, config), each with its own tests. Then we created
-   25 bugs by changing one line, one function, or two files. Every task is checked: it must fail
-   before the fix and pass after it.
-2. **Keep 5 tasks hidden (holdout).** We never look at them while improving the agent. They run
+   25 bugs by changing one line, one function, or two files. Then we added 5 real bug fixes from
+   open-source libraries (more-itertools, boltons, toolz): the agent starts at the commit before the
+   fix, with the fix commit's tests. Every task is checked: it must fail before the fix and pass after it.
+2. **Keep 6 tasks hidden (holdout).** We never look at them while improving the agent. They run
    once at the end, so the final number is not "tuned to the test".
 3. **Make cheating impossible.** Each task runs in a fresh copy of the repo, inside a Docker
    sandbox with no internet. Before grading, the original test files are put back, so an agent
@@ -60,7 +61,8 @@ task → fresh copy of repo with the bug → planner → coder (read/search/edit
 ### `benchmark/` – the tasks
 | File | What it contains |
 |---|---|
-| `tasks.jsonl` | The 25 tasks: issue text, test command, difficulty, dev/holdout, the bug to inject |
+| `tasks.jsonl` | The 30 tasks: issue text, test command, difficulty, dev/holdout, the bug to inject (or, for real repos, the commit and patches) |
+| `patches/*.diff` | For the 5 real-repo tasks: the fix commit's tests (`.test.diff`) and its fix (`.gold.diff`) |
 | `repos/textkit` | Text helpers (truncate, slugify, title case) + tests |
 | `repos/ledger` | Money helpers (rounding, invoices, allocation) + tests |
 | `repos/datewise` | Date helpers (business days, durations) + tests |

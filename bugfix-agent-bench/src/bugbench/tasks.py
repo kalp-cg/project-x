@@ -43,6 +43,9 @@ class Task(BaseModel):
     gold_files: list[str] = Field(default_factory=list)
     test_patch: str | None = None
     gold_patch: str | None = None
+    # Tests that fail in the sandbox whatever the patch (e.g. they need the package pip-installed).
+    # They are left out of the regression run; ``validate`` checks they really fail on the base.
+    known_failing: list[str] = Field(default_factory=list)
 
     @property
     def is_vendored(self) -> bool:
@@ -144,6 +147,11 @@ class Workspace:
         files = _git(self.path, "ls-tree", "-r", "--name-only", BASE_TAG).splitlines()
         return [f for f in files if is_test_path(f)]
 
+    def regression_args(self) -> list[str]:
+        """pytest arguments for the full original suite: its test modules, minus known failures."""
+        mods = [f for f in self.protected_test_files() if re.search(r"(^|/)(test_[^/]*|[^/]*_test)\.py$", f)]
+        return mods + [arg for node in self.task.known_failing for arg in ("--deselect", node)]
+
     def changed_files(self) -> list[str]:
         _git(self.path, "add", "-A")
         out = _git(self.path, "diff", "--cached", "--name-only", BASE_TAG)
@@ -161,6 +169,10 @@ class Workspace:
         if touched:
             _git(self.path, "checkout", BASE_TAG, "--", *touched)
         return touched
+
+    def reset_file(self, path: str) -> None:
+        """Put one file back to its state in the buggy base commit."""
+        _git(self.path, "checkout", BASE_TAG, "--", path)
 
     def apply_reference_fix(self) -> None:
         if self.task.is_vendored:

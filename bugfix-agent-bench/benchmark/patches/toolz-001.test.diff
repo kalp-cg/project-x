@@ -1,0 +1,15 @@
+diff --git a/toolz/tests/test_itertoolz.py b/toolz/tests/test_itertoolz.py
+index c864091..3edda82 100644
+--- a/toolz/tests/test_itertoolz.py
++++ b/toolz/tests/test_itertoolz.py
+@@ -255,6 +255,10 @@ def test_interpose():
+     assert list(interpose('.', ['a', 'b', 'c'])) == ['a', '.', 'b', '.', 'c']
+ 
+ 
++
++def test_interpose_empty():
++    assert list(interpose("a", [])) == []
++
+ def test_frequencies():
+     assert (frequencies(["cat", "pig", "cat", "eel",
+                         "pig", "dog", "dog", "dog"]) ==

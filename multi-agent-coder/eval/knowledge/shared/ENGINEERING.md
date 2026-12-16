@@ -20,3 +20,13 @@ No new third-party dependencies in a bug fix. Everything here runs on the standa
 A reviewer approves a change only if (1) it addresses the issue as written, (2) the failing
 tests pass and nothing else broke, (3) it follows the module's guidelines, and (4) it adds a
 regression test.
+
+## Personal data
+Personal data shown in support tools is masked. An email address keeps only the first character of
+the part before `@`, then one `*` per hidden character, then the full domain
+(`j*********@example.com`). A phone number keeps only its last four digits.
+
+## Dates in customer-facing text
+Dates in emails and in the UI are written `5 Dec 2026`: the day without a leading zero, the
+three-letter English month, the four-digit year. Never all-numeric dates; 05/12/2026 is a
+different day in different countries.

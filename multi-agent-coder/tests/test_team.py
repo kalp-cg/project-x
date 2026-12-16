@@ -6,7 +6,8 @@ from macoder.runner import run_task
 
 from conftest import team
 
-WRONG = ("return text[:limit].rstrip() + suffix", "return text[: limit - 1].rstrip() + suffix")
+# A wrong first fix for ledger-101 that the visible suite catches (it breaks positive amounts).
+WRONG = ('return f"{symbol}{sign}{digits}"', 'return f"{sign}{digits}{symbol}"')
 
 
 def run(task, setup, llm, sandbox, limits):
@@ -15,7 +16,7 @@ def run(task, setup, llm, sandbox, limits):
 
 
 def test_full_team_fixes_task_with_citations(all_tasks, sandbox, limits, scripted):
-    task = all_tasks["ledger-003"]
+    task = all_tasks["ledger-101"]
     r = run(task, "full", scripted(team(task)), sandbox, limits)
     assert r.resolved and r.failure is None
     assert r.stop_reason == "approved"
@@ -30,14 +31,14 @@ def test_full_team_fixes_task_with_citations(all_tasks, sandbox, limits, scripte
 
 
 def test_rag_retrieves_the_relevant_rule(all_tasks, sandbox, limits, scripted):
-    task = all_tasks["ledger-003"]
+    task = all_tasks["ledger-101"]
     r = run(task, "full", scripted(team(task)), sandbox, limits)
     search = next(s for s in r.trace if s["name"] == "search_docs")
-    assert "discounted" in search["output"]
+    assert "before the symbol" in search["output"]
 
 
 def test_no_rag_setup_has_no_docs_tool(all_tasks, sandbox, limits, scripted):
-    task = all_tasks["ledger-003"]
+    task = all_tasks["ledger-101"]
     r = run(task, "no-rag", scripted(team(task)), sandbox, limits)
     assert r.resolved
     assert not any(s["name"] == "search_docs" for s in r.trace)
@@ -45,21 +46,21 @@ def test_no_rag_setup_has_no_docs_tool(all_tasks, sandbox, limits, scripted):
 
 
 def test_reviewer_revise_sends_work_back_to_coder(all_tasks, sandbox, limits, scripted):
-    task = all_tasks["textkit-001"]
+    task = all_tasks["textkit-101"]
     r = run(task, "full", scripted(team(task, verdicts=["revise", "approve"])), sandbox, limits)
     assert r.resolved and r.review_rounds == 1 and r.review["verdict"] == "approve"
     assert r.attempts == 2
 
 
 def test_failed_tests_loop_back_to_coder(all_tasks, sandbox, limits, scripted):
-    task = all_tasks["textkit-001"]
+    task = all_tasks["ledger-101"]
     r = run(task, "no-reviewer", scripted(team(task, coder_wrong_first=WRONG)), sandbox, limits)
     assert r.resolved and r.test_rounds == 1 and r.attempts == 2
     assert not any(s["role"] == "reviewer" for s in r.trace)
 
 
 def test_no_planner_and_baseline(all_tasks, sandbox, limits, scripted):
-    task = all_tasks["datewise-005"]
+    task = all_tasks["datewise-104"]
     r = run(task, "no-planner", scripted(team(task)), sandbox, limits)
     assert r.resolved and not r.plan
     llm = scripted(team(task))
@@ -68,10 +69,24 @@ def test_no_planner_and_baseline(all_tasks, sandbox, limits, scripted):
 
 
 def test_reviewer_sees_the_diff(all_tasks, sandbox, limits, scripted):
-    task = all_tasks["cachekit-003"]
+    task = all_tasks["cachekit-103"]
     seen = []
     run(task, "full", scripted(team(task, reviewer_sees=seen)), sandbox, limits)
-    assert "<diff>" in seen[0] and "stored_at >= self.ttl" in seen[0]
+    assert "<diff>" in seen[0] and "if lookups else 0.0" in seen[0]
+
+
+def test_hidden_tests_stay_hidden_until_grading(all_tasks, sandbox, limits):
+    from macoder.grader import grade
+    from macoder.tasks import Workspace
+
+    task = all_tasks["ledger-101"]
+    assert task.hidden_tests and task.agent_test_command == "pytest -q"
+    with Workspace(task, settings().eval_dir) as ws:
+        assert not list(ws.path.rglob("test_hidden_*")), "the team never sees the grading test"
+        assert not grade(task, ws, sandbox).resolved, "the visible suite passing is not enough"
+    with Workspace(task, settings().eval_dir) as ws:
+        ws.apply_reference_fix()
+        assert grade(task, ws, sandbox).resolved
 
 
 def test_rerunning_tests_is_not_looping():

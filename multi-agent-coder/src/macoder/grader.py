@@ -21,6 +21,11 @@ def run_target(task: Task, ws: Workspace, sandbox: Sandbox, timeout_s: int) -> E
     return sandbox.run_pytest(ws.path, parse_pytest_command(task.test_command), timeout_s)
 
 
+def run_agent_tests(task: Task, ws: Workspace, sandbox: Sandbox, timeout_s: int) -> ExecResult:
+    """The tests the team can see: the task's tests, or for hidden-test tasks the visible suite."""
+    return sandbox.run_pytest(ws.path, parse_pytest_command(task.agent_test_command), timeout_s)
+
+
 def grade(task: Task, ws: Workspace, sandbox: Sandbox, timeout_s: int = 60) -> Grade:
     """Resolved = the task's failing tests pass AND the original suite still passes.
 
@@ -29,6 +34,7 @@ def grade(task: Task, ws: Workspace, sandbox: Sandbox, timeout_s: int = 60) -> G
     patch = ws.diff()
     changed = ws.changed_files()
     tampered = ws.restore_tests()
+    ws.install_hidden_tests()
     target = run_target(task, ws, sandbox, timeout_s)
     regression = None
     if target.ok:
@@ -52,6 +58,7 @@ class Validation:
 def validate_task(task: Task, eval_dir, sandbox: Sandbox, timeout_s: int = 60) -> Validation:
     """A fair task fails in its buggy state and passes once the reference fix is applied."""
     with Workspace(task, eval_dir) as ws:
+        ws.install_hidden_tests()
         before = run_target(task, ws, sandbox, timeout_s)
         ws.apply_reference_fix()
         after = grade(task, ws, sandbox, timeout_s)

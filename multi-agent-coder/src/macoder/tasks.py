@@ -1,6 +1,7 @@
 """Benchmark tasks and the throwaway git workspaces the agent works in.
 
-A task is one JSON line in ``eval/tasks.jsonl``. Two sources are supported:
+A task is one JSON line in ``eval/tasks.jsonl``. Its ``hidden_tests`` (files in
+``eval/hidden/``) are copied into the workspace only for grading. Two sources are supported:
 
 * ``repo: "bench/<name>"``: a small repo vendored in ``eval/repos/<name>``.
   The task's ``bug`` edits are applied to the clean code to create the buggy
@@ -43,6 +44,14 @@ class Task(BaseModel):
     gold_files: list[str] = Field(default_factory=list)
     test_patch: str | None = None
     gold_patch: str | None = None
+    # Grading tests the team never sees: files in eval/hidden/, copied into tests/ only when grading.
+    # The team learns the expected behaviour from the issue and the docs, not from the test.
+    hidden_tests: list[str] = Field(default_factory=list)
+
+    @property
+    def agent_test_command(self) -> str:
+        """The command the team is told about and runs while working."""
+        return "pytest -q" if self.hidden_tests else self.test_command
 
     @property
     def is_vendored(self) -> bool:
@@ -161,6 +170,10 @@ class Workspace:
         if touched:
             _git(self.path, "checkout", BASE_TAG, "--", *touched)
         return touched
+
+    def install_hidden_tests(self) -> None:
+        for name in self.task.hidden_tests:
+            shutil.copyfile(self.eval_dir / "hidden" / name, self.path / "tests" / name)
 
     def apply_reference_fix(self) -> None:
         if self.task.is_vendored:

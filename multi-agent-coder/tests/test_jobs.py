@@ -20,7 +20,7 @@ def git(cwd, *args):
 
 def test_job_on_a_real_repo_then_branch_on_approval(tmp_path, all_tasks, sandbox, limits, scripted):
     s = settings()
-    bench = all_tasks["textkit-001"]
+    bench = all_tasks["textkit-101"]
     repo = tmp_path / "myrepo"
     shutil.copytree(s.eval_dir / "repos" / "textkit", repo)
     apply_edits(repo, bench.bug)
@@ -28,7 +28,7 @@ def test_job_on_a_real_repo_then_branch_on_approval(tmp_path, all_tasks, sandbox
     git(repo, "add", "-A")
     git(repo, "commit", "-q", "-m", "init")
 
-    task = adhoc_task("t1", "Fix the truncate bug and add tests: " + bench.issue, "pytest -q tests/test_truncate.py")
+    task = adhoc_task("t1", bench.issue, "pytest -q tests/test_mask.py")
     ws = RepoWorkspace(repo)
     try:
         r = anyio.run(lambda: run_task(task, SETUPS["full"], scripted(team(bench)), sandbox, s.eval_dir, limits, s,
@@ -36,15 +36,15 @@ def test_job_on_a_real_repo_then_branch_on_approval(tmp_path, all_tasks, sandbox
     finally:
         ws.cleanup()
     assert r.resolved and r.stop_reason == "approved"
-    assert "textkit/truncate.py" in r.patch and "tests/test_regression_" in r.patch, "the PR includes the new test"
+    assert "textkit/mask.py" in r.patch and "tests/test_regression_" in r.patch, "the PR includes the new test"
 
-    before = (repo / "textkit/truncate.py").read_text()
-    create_branch(repo, ws.base_commit, r.patch, "Fix truncate", "macoder/t1")
+    before = (repo / "textkit/mask.py").read_text()
+    create_branch(repo, ws.base_commit, r.patch, "Fix email masking", "macoder/t1")
     assert "macoder/t1" in git(repo, "branch", "--list")
     assert git(repo, "status", "--porcelain") == "", "working tree untouched"
-    assert (repo / "textkit/truncate.py").read_text() == before
-    shown = git(repo, "show", "macoder/t1:textkit/truncate.py")
-    assert "limit - len(suffix)" in shown
+    assert (repo / "textkit/mask.py").read_text() == before
+    shown = git(repo, "show", "macoder/t1:textkit/mask.py")
+    assert 'local[:1] + "*" * (len(local) - 1)' in shown
 
     body = pr_body({"summary": r.summary, "plan": r.plan, "review": json.dumps(r.review),
                     "citations": json.dumps(r.citations)})

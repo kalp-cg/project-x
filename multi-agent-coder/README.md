@@ -52,7 +52,7 @@ flowchart LR
 | Internal RAG | Guidelines, engineering handbook, past PRs, API notes: chunked by heading so every passage has a source like `GUIDELINES.md § Rounding`. BM25 in SQLite by default; pgvector + Voyage embeddings optional. | `rag/` |
 | Guardrails | Paths confined to the workspace, `.git` blocked, syntax check before an edit lands, command allowlist, step / dollar / time limits, test files restored before grading. | throughout |
 | Errors | A failing tool comes back to the model as an error result with its message; it never crashes the run. API failures are recorded per task and the evaluation goes on. | `hub.py`, `runner.py` |
-| Evaluation | 25 tasks (10 easy, 10 medium, 5 two-file), 5 held out, five setups, several seeds, Wilson intervals, failure categories. | `eval/`, `failures.py` |
+| Evaluation | 25 tasks of its own (13 easy, 10 medium, 2 two-file), 5 held out, whose correct fix is written only in the team docs; grading tests hidden from the agents. Five setups, several seeds, Wilson intervals, failure categories. | `eval/`, `failures.py` |
 | Dashboard | Setup comparison with ablation deltas, failure heat map, task × setup matrix, and per run: plan, patch, review, tests added, sources, full trace with the MCP server of every call. | `api/` |
 
 ## Quick start
@@ -60,7 +60,7 @@ flowchart LR
 ```bash
 uv sync                                         # Python 3.12
 uv run macoder validate                         # every task fails before the fix and passes after
-uv run pytest -q                                # 28 offline tests, no API key needed
+uv run pytest -q                                # 29 offline tests, no API key needed
 uv run macoder demo && uv run macoder serve     # offline scripted run → http://127.0.0.1:8000
 ```
 
@@ -114,12 +114,29 @@ No results yet: the real evaluation needs API access, and no number here is made
 `macoder eval`, paste the output of `macoder report --markdown` here. `macoder bullet` drafts a
 resume line from the measured numbers only.
 
-## What the knowledge base contains
+## Tasks that need the team's documents
 
-`eval/knowledge/` has an engineering handbook shared by all repos, plus per repo a guidelines
-file and a past pull request. They hold rules the code alone does not show, such as "tax applies
-to the discounted subtotal" or "small words stay lowercase except the first word". The `no-rag`
-setup measures what those documents are worth.
+The 25 tasks are written so that the `no-rag` setup measures something. Each issue describes a
+symptom the way a colleague would ("refund lines print as `$-12.50`", "a 9.8 MB upload is
+rejected although the limit is 10MB") and asks for a fix plus a test. More than one fix looks
+reasonable from the issue; only the team's documents say which one is right:
+
+- `eval/knowledge/shared/ENGINEERING.md`: the engineering handbook shared by all repos
+  (personal-data masking, date style, review checklist).
+- `eval/knowledge/<repo>/GUIDELINES.md`: each library's rules (negative amounts are written
+  `-$12.50`, KB/MB are binary, fiscal years are named after the year they start in…).
+- `eval/knowledge/<repo>/PR-*.md`: past pull requests whose discussion settled a rule.
+
+The test that grades a task lives in `eval/hidden/` and is copied into the workspace only for
+grading, as SWE-bench does. While working, the team runs the visible suite, which passes on the
+buggy code, plus whatever regression test the tester writes. So the expected behaviour cannot be
+read off a failing test; it has to come from the issue and the docs. `macoder validate` checks
+that every task fails before its reference fix and passes after it, and the test suite checks
+that the grading test is never in the workspace.
+
+The five libraries are the same as in bugbench, but the code under test is not: each library has
+five extra modules (formatting, fees, masking, fiscal periods, cache keys, `.env` parsing, …)
+that only these tasks touch.
 
 ## Failure categories
 

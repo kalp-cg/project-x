@@ -19,3 +19,20 @@ everything else (lists included) is replaced.
 ## Interpolation
 Shell semantics: `${VAR:-default}` uses the default when VAR is unset *or empty*.
 `${VAR}` with VAR unset raises `MissingVariable`. `$$` is a literal dollar sign.
+
+## Logging config
+A config goes through `redact.redact` before it is logged. The value of every key whose name
+contains `password`, `secret`, `token` or `key` (case-insensitive, so `api_key` and
+`Refresh_Token` count) becomes `***`, at any depth of nesting.
+
+## Sizes
+`KB`, `MB` and `GB` are binary: 1 KB = 1024 bytes, 1 MB = 1024² bytes, 1 GB = 1024³ bytes, as in
+nginx and the JVM. Never SI (1000) multiples, so a limit means the same in our app and in nginx.
+
+## Precedence
+Config sources, from lowest to highest priority: defaults, the profile file, environment
+variables, command-line flags. A later source wins; nested dicts are merged with `deep_merge`.
+
+## Validation
+`validate` reports every problem at once: one `ConfigError` whose `problems` list has one entry
+per problem, in schema order. Never stop at the first problem.

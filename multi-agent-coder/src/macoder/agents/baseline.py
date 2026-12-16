@@ -5,7 +5,7 @@ import asyncio
 import json
 import re
 
-from ..grader import run_target
+from ..grader import run_agent_tests
 from ..mcp_servers.workspace import Files
 from . import prompts
 from .base import AgentContext
@@ -59,7 +59,7 @@ def select_files(ctx: AgentContext) -> list[tuple[str, str]]:
 async def run_baseline(ctx: AgentContext) -> dict:
     files = select_files(ctx)
     listing = "\n\n".join(f'<file path="{rel}">\n{text}\n</file>' for rel, text in files)
-    user = prompts.task_prompt(ctx.task.issue, ctx.task.test_command) + f"\n\n<repository>\n{listing}\n</repository>"
+    user = prompts.task_prompt(ctx.task.issue, ctx.task.agent_test_command) + f"\n\n<repository>\n{listing}\n</repository>"
     ctx.budget.check()
     resp = await ctx.llm.complete(prompts.BASELINE, [{"role": "user", "content": user}], output_schema=EDIT_SCHEMA)
     ctx.budget.charge_llm(resp.cost, resp.usage.input_tokens + resp.usage.cache_read_tokens
@@ -76,8 +76,8 @@ async def run_baseline(ctx: AgentContext) -> dict:
         out, is_error = await ctx.hub.call("edit_file", edit)
         ctx.budget.charge_step()
         ctx.trace.add("baseline", "tool", "edit_file", args=edit, output=out, is_error=is_error)
-    result = await asyncio.to_thread(run_target, ctx.task, ctx.ws, ctx.sandbox, ctx.limits.test_timeout_s)
-    ctx.trace.add("tester", "test", "run_tests", args={"command": ctx.task.test_command},
+    result = await asyncio.to_thread(run_agent_tests, ctx.task, ctx.ws, ctx.sandbox, ctx.limits.test_timeout_s)
+    ctx.trace.add("tester", "test", "run_tests", args={"command": ctx.task.agent_test_command},
                   output=result.output[-4000:], is_error=not result.ok, latency_ms=int(result.duration_s * 1000))
     return {"stop_reason": "tests_passed" if result.ok else "tests_failed",
             "summary": data.get("explanation", ""), "test_passed": result.ok, "attempts": 1}

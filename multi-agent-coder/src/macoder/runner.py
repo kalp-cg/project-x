@@ -69,8 +69,8 @@ def server_specs(ws: Workspace, task: Task, sandbox: Sandbox, s: Settings, rag: 
     root = str(ws.path)
     specs = [
         ServerSpec("workspace", lambda: workspace.build(ws.path), ["workspace", "--root", root]),
-        ServerSpec("terminal", lambda: terminal.build(ws.path, sandbox, task.test_command),
-                   ["terminal", "--root", root, "--test-command", task.test_command]),
+        ServerSpec("terminal", lambda: terminal.build(ws.path, sandbox, task.agent_test_command),
+                   ["terminal", "--root", root, "--test-command", task.agent_test_command]),
     ]
     if rag:
         specs.append(ServerSpec("knowledge", lambda: knowledge.build(get_retriever(s.rag_backend, s.rag_db), collections),

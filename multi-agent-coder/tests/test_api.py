@@ -17,7 +17,7 @@ def db(tmp_path_factory):
     mp = pytest.MonkeyPatch()
     mp.setenv("MACODER_DB", str(path))
     s = settings()
-    tasks = load_tasks(s.eval_dir, "dev", ids=["textkit-001", "ledger-003"])
+    tasks = load_tasks(s.eval_dir, "dev", ids=["textkit-101", "ledger-101"])
     store = Store(path)
     for st in parse_setups("single,full"):
         anyio.run(lambda: run_eval("demo-scripted", tasks, [st], ["claude-opus-5-5"], 1, store, LocalSandbox(), s,

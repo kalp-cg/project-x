@@ -17,3 +17,23 @@ word when converting between camelCase and snake_case.
 
 ## Estimates
 Time estimates round up: a reader never sees "0 min" for text that has words in it.
+
+## Plurals
+Counted nouns go through `plural.pluralize`. Zero is plural ("0 items", "0 people"); only exactly
+one is singular. Irregular plurals (person → people, child → children) live in
+`IRREGULAR_PLURALS` in `textkit/constants.py`; never special-case a word inside a function.
+
+## Initials
+Initials are the first letter of each part of a name, upper-case, at most three letters. Each part
+of a hyphenated name counts ("Mary-Jane Watson" → "MJW"). Name particles are skipped: van, von,
+de, da, der, di, la, le ("Ludwig van Beethoven" → "LB").
+
+## Excerpts
+A preview ends after the last complete sentence that fits within the limit. Only when not even the
+first sentence fits is the text cut at a word boundary with "…"; the ellipsis counts toward the
+limit.
+
+## Whitespace
+Non-breaking spaces (U+00A0) are deliberate: they keep prices, units and initials together on one
+line. `normalize_whitespace` keeps them exactly as they are and turns every other run of whitespace
+into one normal space.

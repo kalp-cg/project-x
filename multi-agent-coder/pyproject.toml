@@ -40,7 +40,7 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 120
-extend-exclude = ["eval/repos"]
+extend-exclude = ["eval/repos", "eval/hidden"]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F", "I"]

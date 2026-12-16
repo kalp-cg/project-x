@@ -33,7 +33,7 @@ def build_workflow(ctx: AgentContext, setup: Setup):
     async def coder_node(state: TeamState) -> TeamState:
         attempts = state.get("attempts", 0)
         if attempts == 0:
-            instruction = prompts.coder_prompt(task.issue, task.test_command, state.get("plan"))
+            instruction = prompts.coder_prompt(task.issue, task.agent_test_command, state.get("plan"))
         elif state.get("review", {}).get("verdict") == "revise" and state.get("tests_passed"):
             instruction = prompts.review_feedback_prompt(state["review"].get("reasons", []))
         else:

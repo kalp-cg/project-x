@@ -30,7 +30,9 @@ At the end **a human approves** before anything becomes a branch or a GitHub pul
    the dashboard shows them.
 4. **Small state.** The LangGraph state keeps only the plan, short summaries and counters, not
    whole conversations, so it stays cheap.
-5. **Measure it.** 25 bug-fix tasks (5 hidden until the end), five setups compared:
+5. **Measure it.** 25 bug-fix tasks of its own (5 held out until the end). The issues describe
+   symptoms only; the right fix is written in the team docs, and the grading test is hidden from
+   the agents, so RAG has to matter. Five setups compared:
    - `single` – one LLM call (baseline)
    - `no-planner` – without the planner
    - `full` – everything (main result)
@@ -66,8 +68,9 @@ task → planner (+ search docs) → coder → tester ─ tests fail ─→ code
 ### `eval/` – tasks and documents
 | File | What it contains |
 |---|---|
-| `tasks.jsonl` | The 25 tasks (same five libraries as bugbench) |
-| `repos/*` | The five small libraries with their tests |
+| `tasks.jsonl` | The 25 tasks: symptom-only issue, the bug to inject, the hidden grading test |
+| `hidden/test_hidden_*.py` | One grading test per task; copied in only when grading, never shown to the agents |
+| `repos/*` | The five small libraries (bugbench's, plus five modules each that only these tasks use) with their visible tests |
 | `knowledge/shared/ENGINEERING.md` | Team-wide rules: always add a regression test, no new dependencies, review checklist |
 | `knowledge/<repo>/GUIDELINES.md` | Rules for each library (e.g. rounding, title case) |
 | `knowledge/<repo>/PR-*.md` | A past pull request with its discussion |
@@ -119,7 +122,7 @@ task → planner (+ search docs) → coder → tester ─ tests fail ─→ code
 | File | What it checks |
 |---|---|
 | `conftest.py` | Shared setup and a fake team that behaves correctly |
-| `test_team.py` | Every setup end to end; both loops; citations; loop detection |
+| `test_team.py` | Every setup end to end; both loops; citations; loop detection; grading tests stay hidden |
 | `test_mcp_servers.py` | Path limits, command allowlist, read-only database, PR approval gate, stdio servers |
 | `test_rag.py` | Chunk sources, search finds the right rule, collections stay separate |
 | `test_jobs.py` | Real repo flow: run, then branch on approval without touching your files |

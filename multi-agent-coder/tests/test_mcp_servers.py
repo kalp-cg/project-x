@@ -23,7 +23,7 @@ def call(server, name, args):
 
 @pytest.fixture
 def ws(all_tasks):
-    with Workspace(all_tasks["textkit-001"], settings().eval_dir) as w:
+    with Workspace(all_tasks["textkit-101"], settings().eval_dir) as w:
         yield w
 
 
@@ -42,11 +42,11 @@ def test_workspace_syntax_guard(ws):
 
 
 def test_terminal_allowlist(ws, sandbox):
-    srv = terminal.build(ws.path, sandbox, "pytest -q tests/test_truncate.py")
+    srv = terminal.build(ws.path, sandbox, "pytest -q tests/test_mask.py")
     for bad in ["rm -rf /", "pytest; rm -rf /", "python -c 'print(1)'", "git push", "pytest /etc", "curl x"]:
         assert call(srv, "run_command", {"command": bad})[1], bad
     out, err = call(srv, "run_tests", {})
-    assert not err and out.startswith("FAILED")
+    assert not err and out.startswith("PASSED")  # visible tests pass; the grading test is hidden
     out, err = call(srv, "run_command", {"command": "git status"})
     assert not err
 

@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}{{ r.task_id }} · bugbench{% endblock %}
+{% block main %}
+<p class="label"><a href="/?experiment={{ r.experiment|urlencode }}">{{ r.experiment }}</a> /
+  <a href="/runs?experiment={{ r.experiment|urlencode }}&variant={{ r.variant }}&model={{ r.model|urlencode }}">{{ r.variant }} · {{ r.model }}</a> / seed {{ r.seed }}</p>
+{% if r.experiment.startswith('demo-') %}<p class="tag signal" style="display:inline-block">Offline scripted demo. These numbers describe dice rolls, not a model.</p>{% endif %}
+<h1 class="mono">{{ r.task_id }}
+  {% if r.resolved %}<span class="pass" style="font-size:16px; vertical-align: middle">PASS</span>
+  {% else %}<span class="fail" style="font-size:16px; vertical-align: middle">FAIL · {{ ((r.failure_override or r.failure) or '')|replace('_', ' ') }}</span>{% endif %}</h1>
+<div class="meta">
+  <div><span class="label">Cost</span><b>{{ r.cost_usd|usd }}</b></div>
+  <div><span class="label">Tool calls</span><b>{{ r.steps }}</b></div>
+  <div><span class="label">LLM calls</span><b>{{ r.llm_calls }}</b></div>
+  <div><span class="label">Tokens in / out</span><b>{{ '{:,}'.format(r.input_tokens) }} / {{ '{:,}'.format(r.output_tokens) }}</b></div>
+  <div><span class="label">Latency</span><b>{{ r.latency_s|secs }}</b></div>
+  <div><span class="label">Stopped by</span><b>{{ (r.stop_reason or '')|replace('_', ' ') }}</b></div>
+</div>
+{% if not r.resolved and (r.failure_override or r.failure) %}<p class="muted" style="margin-top:1rem">{{ categories[r.failure_override or r.failure] }}{% if r.failure_override %} Relabelled by hand; the classifier said <i>{{ r.failure }}</i>.{% endif %}</p>{% endif %}
+{% if r.error %}<pre class="err">{{ r.error }}</pre>{% endif %}
+
+<div class="issue">{{ issue }}</div>
+{% if r.served_models and (r.served_models|fromjson)|length > 1 %}<p class="tag signal">Answered by more than one model (refusal fallback): {{ (r.served_models|fromjson)|join(', ') }}</p>{% endif %}
+
+<div class="split">
+  <div>
+    <h2>Plan</h2>
+    {% if r.plan %}<pre>{{ r.plan }}</pre>{% else %}<p class="muted">No planner in this setup.</p>{% endif %}
+  </div>
+  <div>
+    <h2>Patch <small>{{ (r.changed_files|fromjson or [])|join(', ') }}</small></h2>
+    {% if r.patch %}<pre class="diff">{% for line in r.patch.splitlines() %}{% if line.startswith('+') and not line.startswith('+++') %}<span class="add">{{ line }}</span>{% elif line.startswith('-') and not line.startswith('---') %}<span class="del">{{ line }}</span>{% elif line.startswith('@@') %}<span class="hunk">{{ line }}</span>{% else %}{{ line }}
+{% endif %}{% endfor %}</pre>{% else %}<p class="muted">No change to the repository.</p>{% endif %}
+    {% if r.tampered_tests and (r.tampered_tests|fromjson) %}<p class="tag signal">Edited tests (restored before grading): {{ (r.tampered_tests|fromjson)|join(', ') }}</p>{% endif %}
+  </div>
+</div>
+
+<h2>Trace <small>{{ steps|length }} steps · every model call, tool call and test run</small></h2>
+<ol class="timeline">
+{% for s in steps %}
+  <li>
+    <span class="role {{ s.role }}">{{ s.role }}</span>
+    <div class="what">
+      {% if s.kind == 'llm' %}
+        {% if s.output %}<details><summary><code>model</code> <span class="muted">{{ s.output[:110] }}{% if s.output|length > 110 %}…{% endif %}</span></summary><pre>{{ s.output }}</pre></details>
+        {% else %}<code class="muted">model → tool calls</code>{% endif %}
+      {% else %}
+        <details><summary><code class="{{ 'err' if s.is_error }}">{{ s.name }}</code>
+          <span class="muted mono" style="font-size:12px">{% for k, v in s.args.items() if k not in ('old_str', 'new_str') %}{{ k }}={{ v|string|truncate(60) }} {% endfor %}</span>
+          {% if s.is_error %}<span class="fail">{{ 'FAILED' if s.kind == 'test' else 'ERROR' }}</span>{% elif s.kind == 'test' %}<span class="pass">PASSED</span>{% endif %}</summary>
+          {% if s.args.get('new_str') is not none %}<pre class="diff">{% for line in (s.args.old_str or '').splitlines() %}<span class="del">- {{ line }}</span>{% endfor %}{% for line in s.args.new_str.splitlines() %}<span class="add">+ {{ line }}</span>{% endfor %}</pre>{% endif %}
+          <pre>{{ s.output }}</pre></details>
+      {% endif %}
+    </div>
+    <span class="cost">{% if s.kind == 'llm' %}{{ s.cost_usd|usd }} · {{ (s.latency_ms / 1000)|secs }}{% elif s.latency_ms %}{{ (s.latency_ms / 1000)|secs }}{% endif %}</span>
+  </li>
+{% endfor %}
+</ol>
+
+<div class="split">
+  <div><h2>Failing tests after the run</h2><pre class="tall">{{ r.test_output or '(not run)' }}</pre></div>
+  <div><h2>Rest of the suite</h2><pre class="tall">{{ r.regression_output or '(only runs when the failing tests pass)' }}</pre></div>
+</div>
+{% endblock %}

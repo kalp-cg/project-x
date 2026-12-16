@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.pyc
+runs/*.db-wal
+runs/*.db-shm
+.env
+runs/knowledge.db

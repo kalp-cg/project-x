@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Benchmark · bugbench{% endblock %}
+{% block main %}
+<h1>Benchmark</h1>
+<p class="lede">{{ tasks|length }} bug-fix tasks across five small Python libraries. Each task starts from buggy code
+with a failing test and a plain-language issue. Every task is checked to fail before the fix and pass after it.
+Holdout issues stay hidden so nobody tunes the agent on them.</p>
+<h2>Tasks <small>{{ tasks|selectattr('split', 'equalto', 'holdout')|list|length }} held out</small></h2>
+<table>
+  <thead><tr><th>Task</th><th>Difficulty</th><th>Split</th><th>Files in fix</th><th>Issue</th></tr></thead>
+  <tbody>
+  {% for t in tasks %}
+  <tr><td class="mono">{{ t.id }}</td><td>{{ t.difficulty }}</td>
+    <td>{% if t.split == 'holdout' %}<span class="tag signal">holdout</span>{% else %}<span class="tag">dev</span>{% endif %}</td>
+    <td class="num">{{ t.gold_files|length }}</td>
+    <td class="{{ 'muted' if t.split == 'holdout' }}">{{ t.issue }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

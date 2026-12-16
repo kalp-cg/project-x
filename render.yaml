@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: bugbench
+    runtime: docker
+    rootDir: bugfix-agent-bench
+    plan: free
+    healthCheckPath: /api/health
+  - type: web
+    name: macoder
+    runtime: docker
+    rootDir: multi-agent-coder
+    plan: free
+    healthCheckPath: /api/health

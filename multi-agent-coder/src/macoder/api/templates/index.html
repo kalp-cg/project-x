@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block main %}
+<h1>Evaluation</h1>
+<p class="lede">Five setups on the same bug-fix tasks. Pass rate means the task's failing tests pass and the original
+suite still passes. Each setup runs several times; bars show the mean, whiskers the 95% interval.</p>
+<div class="tabs">{% for e in experiments %}<a href="/?experiment={{ e.experiment|urlencode }}" class="{{ 'on' if e.experiment == current }}">{{ e.experiment }}</a>{% endfor %}</div>
+{% if current.startswith('demo-') %}<p class="tag signal" style="display:inline-block;margin-top:1rem">Offline scripted demo. These numbers describe dice rolls, not a model.</p>{% endif %}
+
+{% if dev %}
+<div class="figures">
+  {% for label, d in deltas.items() %}
+  <div class="figure"><div class="label">{{ label }}</div>
+    {% if d is none %}<div class="delta">–</div><div class="note">needs both setups</div>
+    {% else %}<div class="delta {{ 'neg' if d < 0 }}">{{ '%+.0f'|format(d * 100) }}<small style="font-size:20px"> pts</small></div>
+    <div class="note">{{ 'full vs single call' if loop.first else 'full vs full without it' }}</div>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+
+<h2>Setups · dev split <small>click a row for every task, its trace, review and sources</small></h2>
+{% with rows = dev %}{% include "_results_table.html" %}{% endwith %}
+{% endif %}
+
+{% if held %}
+<h2>Held-out tasks <small>run once at the end; never used while building the system</small></h2>
+{% with rows = held %}{% include "_results_table.html" %}{% endwith %}
+{% endif %}
+
+{% if used_categories %}
+<h2>Why it failed <small>failed task runs by category · click a number to see them</small></h2>
+<table class="heat">
+  <thead><tr><th>Category</th>{% for r in dev + held %}<th class="num" title="{{ r.model }}">{{ r.setup }}{% if r.split == 'holdout' %}·h{% endif %}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for c in used_categories %}
+  <tr><td class="cat">{{ c|replace('_', ' ') }}<small>{{ categories.get(c, '') }}</small></td>
+    {% for r in dev + held %}{% set n = r.failures.get(c, 0) %}
+    {% if n %}<td class="cell" style="background: color-mix(in srgb, var(--ink) {{ (8 + 62 * n / max_fail)|round|int }}%, var(--paper)); color: {{ 'var(--paper)' if n / max_fail > 0.5 else 'var(--ink)' }}"><a href="/runs?experiment={{ r.experiment|urlencode }}&setup={{ r.setup }}&model={{ r.model|urlencode }}&failure={{ c }}">{{ n }}</a></td>
+    {% else %}<td class="cell zero">·</td>{% endif %}
+    {% endfor %}</tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+{% if matrix %}
+<h2>Task by setup <small>darker = solved in more of the repeated runs</small></h2>
+<table class="matrix">
+  <thead><tr><th></th>{% for c in cols %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for tid, row in matrix.items() %}
+  <tr><td class="tid">{{ tid }}</td>
+    {% for c in cols %}{% set v = row.get(c) %}
+    <td>{% if v is none %}<span class="sq"></span>{% elif v == 0 %}<span class="sq none" title="{{ tid }} · {{ c }}: never solved"></span>{% else %}<span class="sq" style="background: color-mix(in srgb, var(--ink) {{ (25 + 75 * v)|round|int }}%, var(--paper))" title="{{ tid }} · {{ c }}: {{ v|pct }}"></span>{% endif %}</td>
+    {% endfor %}</tr>
+  {% endfor %}
+  </tbody>
+</table>
+<div class="legend"><span><span class="sq" style="background: var(--ink)"></span>always solved</span>
+  <span><span class="sq" style="background: color-mix(in srgb, var(--ink) 50%, var(--paper))"></span>sometimes</span>
+  <span><span class="sq none"></span>never</span></div>
+{% endif %}
+{% endblock %}

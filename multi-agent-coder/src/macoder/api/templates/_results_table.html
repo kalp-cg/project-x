@@ -1,0 +1,25 @@
+<table>
+  <thead><tr>
+    <th>Setup</th><th>Model</th><th>Pass rate <span class="muted">(mean ± sd, 95% CI)</span></th>
+    <th>Easy · Med · Hard</th><th class="num">Cost / task</th><th class="num">Steps</th><th class="num">Latency</th>
+    <th class="num" title="Runs where the team added a regression test">Tests +</th>
+    <th class="num" title="Runs whose output cited an internal document">Cited</th>
+    <th class="num" title="Reviewer's final verdict was approve">Approved</th>
+  </tr></thead>
+  <tbody>
+  {% for r in rows %}
+  <tr class="link">
+    <td><a href="/runs?experiment={{ r.experiment|urlencode }}&setup={{ r.setup }}&model={{ r.model|urlencode }}" title="{{ r.description }}">{{ r.setup }}</a></td>
+    <td class="mono">{{ r.model }}</td>
+    <td>{% include "_bar.html" %}</td>
+    <td class="diff3 num">{% for d in ['easy', 'medium', 'hard'] %}<span><i>{{ d[0]|upper }}</i>{{ r.by_difficulty.get(d)|pct }}</span>{% endfor %}</td>
+    <td class="num">{{ r.cost_per_task|usd }}</td>
+    <td class="num">{{ '%.1f'|format(r.steps_per_task) }}</td>
+    <td class="num">{{ r.latency_per_task|secs }}</td>
+    <td class="num">{{ r.tests_added_rate|pct }}</td>
+    <td class="num">{{ r.cited_rate|pct }}</td>
+    <td class="num">{{ r.approve_rate|pct }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ setup }} · {{ model }} · macoder{% endblock %}
+{% block main %}
+<p class="label"><a href="/?experiment={{ experiment|urlencode }}">{{ experiment }}</a></p>
+{% if experiment.startswith('demo-') %}<p class="tag signal" style="display:inline-block">Offline scripted demo. These numbers describe dice rolls, not a model.</p>{% endif %}
+<h1>{{ setup }}</h1>
+<p class="lede">{{ setups[setup].description if setup in setups else '' }} Model <code>{{ model }}</code>.
+{% if failure %}Showing <b>{{ failure|replace('_', ' ') }}</b> only · <a href="/runs?experiment={{ experiment|urlencode }}&setup={{ setup }}&model={{ model|urlencode }}">show all</a>{% endif %}</p>
+<h2>Task runs <small>{{ results|length }} rows</small></h2>
+<table>
+  <thead><tr><th>Task</th><th>Run</th><th>Difficulty</th><th>Outcome</th><th>Review</th><th class="num">Tests +</th><th class="num">Cost</th><th class="num">Steps</th><th class="num">Latency</th><th></th></tr></thead>
+  <tbody>
+  {% for r in results %}{% set rv = r.review|fromjson %}
+  <tr class="link">
+    <td class="mono"><a href="/results/{{ r.id }}">{{ r.task_id }}</a>{% if r.split == 'holdout' %} <span class="tag">holdout</span>{% endif %}</td>
+    <td class="mono muted">seed {{ r.seed }}</td>
+    <td>{{ r.difficulty }}</td>
+    <td>{% if r.resolved %}<span class="pass">PASS</span>{% else %}<span class="fail">FAIL</span> <span class="muted">{{ (r.failure or '')|replace('_', ' ') }}{% if r.failure_override %} (relabelled){% endif %}</span>{% endif %}</td>
+    <td>{% if rv %}<span class="verdict {{ rv.verdict }}">{{ rv.verdict }}</span>{% else %}<span class="muted">–</span>{% endif %}</td>
+    <td class="num">{{ (r.added_tests|fromjson or [])|length }}</td>
+    <td class="num">{{ r.cost_usd|usd }}</td>
+    <td class="num">{{ r.steps }}</td>
+    <td class="num">{{ r.latency_s|secs }}</td>
+    <td class="num"><a href="/results/{{ r.id }}">trace →</a></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

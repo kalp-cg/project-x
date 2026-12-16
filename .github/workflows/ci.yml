@@ -1,0 +1,31 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  bugbench:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: bugfix-agent-bench
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync
+      - run: uv run ruff check .
+      - run: uv run bugbench validate --sandbox local
+      - run: uv run pytest -q
+        env:
+          BUGBENCH_SANDBOX: local
+  macoder:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: multi-agent-coder
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync
+      - run: uv run ruff check .
+      - run: uv run macoder validate --sandbox local
+      - run: uv run pytest -q
+        env:
+          MACODER_SANDBOX: local

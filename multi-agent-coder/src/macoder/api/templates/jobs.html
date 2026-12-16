@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Jobs · macoder{% endblock %}
+{% block main %}
+<h1>Jobs</h1>
+<p class="lede">Work on real repositories. A job waits for a person: <code>macoder approve &lt;job&gt;</code> shows the
+diff, review and sources, then creates a branch and, if asked, opens a pull request.</p>
+<h2>All jobs <small>{{ jobs|length }}</small></h2>
+{% if jobs %}
+<table>
+  <thead><tr><th>Job</th><th>Status</th><th>Repository</th><th>Task</th><th>Review</th><th class="num">Cost</th><th>Branch / PR</th></tr></thead>
+  <tbody>
+  {% for j in jobs %}{% set rv = j.review|fromjson %}
+  <tr class="link">
+    <td class="mono"><a href="/results/{{ j.result_id }}">{{ j.id }}</a></td>
+    <td><span class="tag {{ 'signal' if j.status in ('needs_work', 'rejected') }}">{{ j.status|replace('_', ' ') }}</span></td>
+    <td class="mono">{{ j.github_repo or j.repo_path.split('/')|last }}</td>
+    <td>{{ j.task|truncate(80) }}</td>
+    <td>{% if rv %}<span class="verdict {{ rv.verdict }}">{{ rv.verdict }}</span>{% else %}–{% endif %}</td>
+    <td class="num">{{ (j.cost_usd or 0)|usd }}</td>
+    <td class="mono">{% if j.pr_url %}<a href="{{ j.pr_url }}">{{ j.pr_url.split('/')[-1] and 'PR #' ~ j.pr_url.split('/')[-1] }}</a>{% else %}{{ j.branch or '–' }}{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}<p class="muted">No jobs yet. <code>macoder run "Fix the login bug and add tests" --repo path/to/repo</code></p>{% endif %}
+{% endblock %}

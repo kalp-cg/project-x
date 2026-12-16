@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block main %}
+<h1>Results</h1>
+<p class="lede">Pass rate is the share of tasks whose failing tests pass after the agent's patch, with the original
+test suite still green. Each setup runs several times; the bar shows the mean and the whisker its 95% interval.</p>
+<div class="tabs">{% for e in experiments %}<a href="/?experiment={{ e.experiment|urlencode }}" class="{{ 'on' if e.experiment == current }}">{{ e.experiment }}</a>{% endfor %}</div>
+{% if current.startswith('demo-') %}<p class="tag signal" style="display:inline-block;margin-top:1rem">Offline scripted demo. These numbers describe dice rolls, not a model.</p>{% endif %}
+
+{% if dev %}
+{% set best = dev|sort(attribute='pass_rate')|last %}
+{% set base = (dev|selectattr('variant', 'equalto', 'A')|selectattr('model', 'equalto', best.model)|list or [None])|first %}
+<div class="figures">
+  <div class="figure"><div class="label">Best setup</div><div class="big">{{ best.pass_rate|pct }}</div>
+    <div class="note">{{ best.variant }} · {{ best.variant_name }} · {{ best.model }}</div></div>
+  <div class="figure"><div class="label">Single-call baseline</div><div class="big">{{ base.pass_rate|pct if base else '–' }}</div>
+    <div class="note">{{ 'setup A, same model' if base else 'not run in this experiment' }}</div></div>
+  <div class="figure"><div class="label">Gain over baseline</div>
+    <div class="big {{ 'signal' if base and best.pass_rate < base.pass_rate }}">{% if base %}{{ '%+.0f'|format((best.pass_rate - base.pass_rate) * 100) }}<small style="font-size:20px"> pts</small>{% else %}–{% endif %}</div>
+    <div class="note">percentage points, dev split</div></div>
+  <div class="figure"><div class="label">Cost per solved task</div>
+    <div class="big">{{ (best.cost_per_task / best.pass_rate)|usd if best.pass_rate else '–' }}</div>
+    <div class="note">best setup, API spend ÷ pass rate</div></div>
+</div>
+
+<h2>Setups · dev split <small>click a row for every task and its trace</small></h2>
+{% with rows = dev %}{% include "_results_table.html" %}{% endwith %}
+{% endif %}
+
+{% if held %}
+<h2>Held-out tasks <small>run once at the end; never used while building the agent</small></h2>
+{% with rows = held %}{% include "_results_table.html" %}{% endwith %}
+{% endif %}
+
+{% if used_categories %}
+<h2>Why it failed <small>failed task runs by category · click a number to see them</small></h2>
+<table class="heat">
+  <thead><tr><th>Category</th>{% for r in dev + held %}<th class="num" title="{{ r.model }}">{{ r.variant }}{% if r.split == 'holdout' %}·h{% endif %}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for c in used_categories %}
+  <tr><td class="cat">{{ c|replace('_', ' ') }}<small>{{ categories[c] }}</small></td>
+    {% for r in dev + held %}{% set n = r.failures.get(c, 0) %}
+    {% if n %}<td class="cell" style="background: color-mix(in srgb, var(--ink) {{ (8 + 62 * n / max_fail)|round|int }}%, var(--paper)); color: {{ 'var(--paper)' if n / max_fail > 0.5 else 'var(--ink)' }}"><a href="/runs?experiment={{ r.experiment|urlencode }}&variant={{ r.variant }}&model={{ r.model|urlencode }}&failure={{ c }}">{{ n }}</a></td>
+    {% else %}<td class="cell zero">·</td>{% endif %}
+    {% endfor %}</tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+{% if matrix %}
+<h2>Task by setup <small>darker = solved in more of the repeated runs</small></h2>
+<table class="matrix">
+  <thead><tr><th></th>{% for s in setups %}<th>{{ s }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for tid, cols in matrix.items() %}
+  <tr><td class="tid">{{ tid }}</td>
+    {% for s in setups %}{% set v = cols.get(s) %}
+    <td>{% if v is none %}<span class="sq" style="background: transparent"></span>{% elif v == 0 %}<span class="sq none" title="{{ tid }} · {{ s }}: never solved"></span>{% else %}<span class="sq" style="background: color-mix(in srgb, var(--ink) {{ (25 + 75 * v)|round|int }}%, var(--paper))" title="{{ tid }} · {{ s }}: {{ v|pct }}"></span>{% endif %}</td>
+    {% endfor %}</tr>
+  {% endfor %}
+  </tbody>
+</table>
+<div class="legend"><span><span class="sq" style="background: var(--ink)"></span>always solved</span>
+  <span><span class="sq" style="background: color-mix(in srgb, var(--ink) 50%, var(--paper))"></span>sometimes</span>
+  <span><span class="sq none"></span>never</span></div>
+{% endif %}
+{% endblock %}

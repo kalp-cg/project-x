@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block main %}
+<div class="empty">
+  <h1>No runs yet</h1>
+  <p class="lede">Run an experiment and the results, traces and failure breakdown appear here.</p>
+  <pre>bugbench validate
+bugbench experiment --name first --variant A,B,C,D --seeds 3</pre>
+  <p class="lede">No API key? <code>bugbench demo</code> fills this page with an offline scripted run, so you can see the layout.</p>
+</div>
+{% endblock %}
